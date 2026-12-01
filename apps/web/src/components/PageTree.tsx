@@ -1,7 +1,8 @@
 import { ChevronRight, Plus, Trash2 } from "lucide-react";
-import { type DragEvent, useState } from "react";
+import { type DragEvent, useRef, useState } from "react";
 import { NavLink, useNavigate, useParams } from "react-router";
 import type { PageSummary, SharedPage } from "@/lib/api";
+import { prefetchCollab } from "@/lib/collab";
 import { useI18n } from "@/lib/i18n";
 import { cn, storage } from "@/lib/utils";
 import { type PageIndex, usePageActions, usePageIndex, useSharedIndex, useWorkspace } from "@/lib/workspace";
@@ -110,6 +111,14 @@ function TreeNode(props: NodeProps) {
   const open = expanded.has(page.id);
   const dropZone = drop?.id === page.id ? drop.zone : null;
 
+  // Resting on a page for a moment starts loading it, so it is ready by the click.
+  const hover = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const startPrefetch = () => {
+    if (page.id === pageId) return;
+    hover.current = setTimeout(() => prefetchCollab(page.id), 120);
+  };
+  const stopPrefetch = () => clearTimeout(hover.current);
+
   const onDragOver = (e: DragEvent<HTMLDivElement>) => {
     if (!editable || !dragId || dragId === page.id) return;
     e.preventDefault();
@@ -156,6 +165,8 @@ function TreeNode(props: NodeProps) {
         <NavLink
           to={`/p/${page.id}`}
           onClick={onNavigate}
+          onMouseEnter={startPrefetch}
+          onMouseLeave={stopPrefetch}
           className={({ isActive }) =>
             cn(
               "relative flex h-[30px] items-center gap-1.5 rounded-sm pr-1 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent",
