@@ -158,9 +158,11 @@ function CollabPage({ resolved }: { resolved: Resolved }) {
           isDatabase ? "max-w-[1240px] pb-24" : "max-w-[816px] pb-[40vh]",
         )}
       >
+        {collab && (
+          <PageHeader page={resolved.page} doc={collab.doc} ready={ready} readOnly={readOnly} onEnter={focusEditor} />
+        )}
         {collab && ready ? (
           <>
-            <PageHeader page={resolved.page} doc={collab.doc} readOnly={readOnly} onEnter={focusEditor} />
             {isDatabase ? (
               <div className="mt-6">
                 <DatabaseView databaseId={pageId} />
@@ -187,7 +189,7 @@ function CollabPage({ resolved }: { resolved: Resolved }) {
           </>
         ) : (
           <div className="space-y-4 pt-4">
-            <div className="h-11 w-2/3 animate-pulse rounded-lg bg-accent" />
+            {!collab && <div className="h-11 w-2/3 animate-pulse rounded-lg bg-accent" />}
             <div className="h-4 w-full animate-pulse rounded bg-accent" />
             <div className="h-4 w-5/6 animate-pulse rounded bg-accent" />
           </div>
@@ -381,11 +383,14 @@ function useYText(text: Y.Text) {
 function PageHeader({
   page,
   doc,
+  ready,
   readOnly,
   onEnter,
 }: {
   page: PageSummary;
   doc: Y.Doc;
+  /** False while the document is still loading: the title shown is the one from the page list. */
+  ready: boolean;
   readOnly: boolean;
   onEnter: () => void;
 }) {
@@ -394,18 +399,23 @@ function PageHeader({
   const qc = useQueryClient();
   const { patchLocal, setIcon } = usePageActions();
   const ytext = doc.getText(TITLE_TEXT);
-  const title = useYText(ytext);
+  const liveTitle = useYText(ytext);
+  // Until the document loads, show the title the sidebar already knows, read-only so nothing is typed
+  // into a title that is about to be replaced.
+  const title = ready ? liveTitle : liveTitle || page.title || "";
+  const locked = readOnly || !ready;
   const area = useRef<HTMLTextAreaElement>(null);
   const iconBtn = useRef<HTMLButtonElement>(null);
   const [picker, setPicker] = useState(false);
 
   // Mirror the live title into the sidebar, breadcrumbs and browser tab.
   useEffect(() => {
+    if (!ready) return;
     patchLocal(pageId, { title: title.trim() });
     qc.setQueryData<PageMeta>(["page", pageId], (old) => (old ? { ...old, title: title.trim() } : old));
     document.title = `${title.trim() || t("page.untitled")} · Calepin`;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, pageId]);
+  }, [title, pageId, ready]);
 
   useLayoutEffect(() => {
     const el = area.current;
@@ -414,11 +424,14 @@ function PageHeader({
     el.style.height = `${el.scrollHeight}px`;
   }, [title]);
 
-  // Focus the title on brand-new pages.
+  // Focus the title on brand-new pages, once they have loaded.
+  const focused = useRef(false);
   useEffect(() => {
+    if (!ready || focused.current) return;
+    focused.current = true;
     if (!title && !readOnly) area.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [ready]);
 
   const onChange = (value: string) => {
     const clean = value.replace(/\n/g, "");
@@ -476,7 +489,7 @@ function PageHeader({
         ref={area}
         rows={1}
         value={title}
-        readOnly={readOnly}
+        readOnly={locked}
         placeholder={t("page.titlePlaceholder")}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {

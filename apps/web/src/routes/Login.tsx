@@ -5,6 +5,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { Button, Spinner } from "@/components/ui";
 import { api, type AppConfig } from "@/lib/api";
 import { authClient, OIDC_PROVIDER_ID } from "@/lib/auth-client";
+import { resetCollab } from "@/lib/collab";
 import { useI18n } from "@/lib/i18n";
 
 export function Login() {
@@ -35,6 +36,7 @@ export function Login() {
       setError(res.error.message || t("auth.error"));
       return;
     }
+    resetCollab(); // the live-sync connection must reconnect with the new session
     await qc.invalidateQueries({ queryKey: ["me"] });
     navigate(next, { replace: true });
   };

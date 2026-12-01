@@ -9,6 +9,9 @@ import { DatabaseView } from "./DatabaseView";
 export const DatabaseBlock = createReactBlockSpec(
   { type: "database", propSchema: { databaseId: { default: "" } }, content: "none" },
   {
+    // Not selectable: otherwise a click on a cell lets the editor select the whole block
+    // instead of reaching the table, so clicking a cell highlighted the entire database.
+    meta: { selectable: false },
     render: ({ block }) => (
       <div
         contentEditable={false}

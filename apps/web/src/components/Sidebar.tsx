@@ -3,6 +3,7 @@ import { ChevronsLeft, FileText, FileUp, Home, LogOut, Plus, Search, Settings, T
 import { useRef, useState } from "react";
 import { NavLink, useNavigate } from "react-router";
 import { authClient } from "@/lib/auth-client";
+import { resetCollab } from "@/lib/collab";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { usePageActions, useSharedPages, useWorkspace } from "@/lib/workspace";
@@ -50,6 +51,7 @@ export function Sidebar({
 
   const signOut = async () => {
     await authClient.signOut();
+    resetCollab();
     qc.clear();
     navigate("/login");
   };
